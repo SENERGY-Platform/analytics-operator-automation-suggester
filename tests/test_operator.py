@@ -22,6 +22,7 @@ from unittest import mock
 import pandas as pd
 
 import main
+from operator_lib.util import Correction
 from operator_lib.util.helpers import SqlOverride
 from main import CustomConfig, Operator, params_of
 from algo.model import AutomationModel
@@ -215,6 +216,16 @@ class Output(unittest.TestCase):
     def test_foreign_model_counts_as_none(self):
         with mock.patch("main.logger"):
             self.assertEqual(self.op.infer(FakePyFuncModel(object()), {}, "x", "d", self.ts), (NOW, None, None))
+
+    def test_correction_is_ignored_and_leaves_the_model_published_state_alone(self):
+        with mock.patch("main.logger") as log:
+            for deletion in (False, True):
+                out = self.op.correct(None if deletion else {"power": 1.0}, "power", "dev", self.ts, Correction(source="test", deletion=deletion))
+                self.assertIsNone(out)
+        self.assertEqual(log.info.call_count, 2)
+        # The next message still emits the unpublished model once, as if no correction had come.
+        _, result, _ = self.op.infer(FakePyFuncModel(self.model), {}, "binary_state", "dev", self.ts)
+        self.assertEqual(result["version"], self.model.version)
 
     def test_empty_list_is_emitted_once_too(self):
         empty = AutomationModel([], "2026-07-01T01:12:00Z", {"from": "a", "to": "b"})

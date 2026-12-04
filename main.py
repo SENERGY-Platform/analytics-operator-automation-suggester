@@ -26,7 +26,7 @@ import zoneinfo
 import ray
 
 from operator_lib import util
-from operator_lib.util import MLOperator, Config, Inputs, Outputs, logger
+from operator_lib.util import MLOperator, Config, Inputs, Outputs, Correction, logger
 from operator_lib.util import clock
 from operator_lib.util.helpers import provide_historic_data, SqlOverride
 
@@ -248,6 +248,12 @@ class Operator(MLOperator):
         result = {"suggestions": export_json(current), "version": current.version, "trained_at": current.trained_at,
                   "new_count": current.new_count}
         return now, result, current.as_published()
+
+    def correct(self, data, selector: str, device_id, timestamp: datetime.datetime, correction: Correction):
+        # Category B: the suggestions come from the daily training on the stored history and are output at the time of
+        # processing, so an earlier output cannot be addressed and the operator holds no history of its own to change.
+        logger.info(f"ignoring correction of {device_id} at {timestamp.isoformat()} (source {correction.source})")
+        return None
 
 
 if __name__ == "__main__":
